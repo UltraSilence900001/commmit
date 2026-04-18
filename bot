@@ -1,0 +1,42 @@
+const express = require('express');
+const app = express();
+app.use(express.json());
+
+const PORT = process.env.PORT || 3000;
+const VERIFY_TOKEN = "IPS_TOKEN_SECRETO"; // Tú inventas esto
+
+// 1. ENDPOINT DE VERIFICACIÓN (GET)
+// Meta lo usa una sola vez para validar tu servidor
+app.get('/webhook', (req, res) => {
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+        console.log("WEBHOOK_VERIFIED");
+        res.status(200).send(challenge);
+    } else {
+        res.sendStatus(403);
+    }
+});
+
+// 2. ENDPOINT DE RECEPCIÓN (POST)
+// Aquí llegarán los mensajes de los pacientes
+app.post('/webhook', (req, res) => {
+    const body = req.body;
+
+    if (body.object === 'whatsapp_business_account') {
+        if (body.entry && body.entry[0].changes && body.entry[0].changes[0].value.messages) {
+            let msg = body.entry[0].changes[0].value.messages[0];
+            let from = msg.from; // Número del paciente
+            let text = msg.text.body; // Texto del mensaje
+
+            console.log(`Mensaje recibido de ${from}: ${text}`);
+        }
+        res.sendStatus(200);
+    } else {
+        res.sendStatus(404);
+    }
+});
+
+app.listen(PORT, () => console.log(`Servidor activo en puerto ${PORT}`));
